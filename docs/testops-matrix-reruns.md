@@ -329,33 +329,23 @@ def _branch_labels():
 
 > Screenshots to be added. Each item below lists what the screenshot should show.
 
-1. **Job**: the GitHub Actions integration is set up for the project and the workflow is added as a job by Allure TestOps automatically on 1st workflow execution.
-   ![](./img/project-jobs-created-job.png)
-2. **Job parameters**: one parameter per axis. Name is the axis name (`TESTS_OS`, `TESTS_BROWSER`),
-   mapped to the environment variable shown in the UI (`OS`, `Browser`). Default values blank.
-   ![](./img/project-jobs-job-with-matrix.png)
-3. **Project environment variables**: the same axis names, mapped to the same display names.
+1. **Job**: the GitHub Actions integration is set up for the project and the workflow is added as a job by Allure TestOps automatically on 1st workflow execution.  
+   ![](./img/project-jobs-created-job.png)  
+2. **Job parameters**: one parameter per axis. Name is the axis name (`TESTS_OS`, `TESTS_BROWSER`), mapped to the environment variable shown in the UI (`OS`, `Browser`). Default values blank.  
+   ![](./img/project-jobs-job-with-matrix.png)  
+3. **Project environment variables**: the same axis names, mapped to the same display names.  
    ![](./img/project-environment-schema.png)
-4. **Run dialog**: how to start the job for one or several branches. Every environment set added in
-   the dialog produces a job run of its own, and every set must fill in **both** `OS` and `Browser`
-   (section 1.1).
+4. **Run dialog**: how to start the job for one or several branches. Every environment set added in the dialog produces a job run of its own, and every set must fill in **both** `OS` and `Browser` (section 1.1).  
    ![](./img/project-jobs-job_runs-one-matrix-vector.png)
-5. **Test plans, one per branch**: the convenient way to start a branch. A test plan stores its
-   executor settings (the job and the values of its parameters), so create one test plan per
-   branch: `linux` + `chrome`, `linux` + `firefox`, `windows` + `chrome`, `windows` + `firefox`,
-   each with the job `matrix` and both parameters filled in. Running the test plan then starts
-   exactly that branch; no values to type in the Run dialog, and no risk of leaving an axis blank.
-
-   ![](./img/project-test-plan-executor.png)
-   
-  And we have then 1 test plan per a Matrix branch.
-   
+5. **Test plans, one per branch**: the convenient way to start a branch. A test plan stores its executor settings (the job and the values of its parameters), so create one test plan per branch: `linux` + `chrome`, `linux` + `firefox`, `windows` + `chrome`, `windows` + `firefox`, each with the job `matrix` and both parameters filled in. Running the test plan then starts exactly that branch; no values to type in the Run dialog, and no risk of leaving an axis blank.  
+   ![](./img/project-test-plan-executor.png)  
+  And we have then 1 test plan per a Matrix branch.  
    ![](./img/project-list-of-test-plans.png)
-1. **Launch view**: the launch contains one job run per branch, each with its own parameters, and
-   the rerun of a branch starts only that branch.
-   <!-- screenshot: Launch → Job runs tab: four job runs named "matrix #N (linux, firefox)" etc. -->
-   <!-- screenshot: Launch → failed test of one branch → Rerun → resulting GitHub run with one job -->
-
+1. **Launch view**: the launch contains one job run per branch, each with its own parameters, and the rerun of a branch starts only that branch.
+   ![](./img/project-test-plan-executor.png)  
+   
+   ![](./img/project-launches-launch-job-runs-widget.png)  
+   
 ## 6. Scenarios
 
 | Started from | Inputs | Path | Job runs in the launch |
