@@ -345,9 +345,13 @@ def _branch_labels():
    branch: `linux` + `chrome`, `linux` + `firefox`, `windows` + `chrome`, `windows` + `firefox`,
    each with the job `matrix` and both parameters filled in. Running the test plan then starts
    exactly that branch; no values to type in the Run dialog, and no risk of leaving an axis blank.
-   <!-- screenshot: Test plans → "linux + chrome" → Executor settings: job matrix, OS=linux, Browser=chrome -->
-   <!-- screenshot: Test plans list with the four per-branch plans -->
-6. **Launch view**: the launch contains one job run per branch, each with its own parameters, and
+
+   ![](./img/project-jobs-job_runs-one-matrix-vector.png)
+   
+  And we have then 1 test plan per a Matrix branch.
+   
+   ![](./img/project-list-of-test-plans.png)
+1. **Launch view**: the launch contains one job run per branch, each with its own parameters, and
    the rerun of a branch starts only that branch.
    <!-- screenshot: Launch → Job runs tab: four job runs named "matrix #N (linux, firefox)" etc. -->
    <!-- screenshot: Launch → failed test of one branch → Rerun → resulting GitHub run with one job -->
