@@ -346,7 +346,7 @@ def _branch_labels():
    each with the job `matrix` and both parameters filled in. Running the test plan then starts
    exactly that branch; no values to type in the Run dialog, and no risk of leaving an axis blank.
 
-   ![](./img/project-jobs-job_runs-one-matrix-vector.png)
+   ![](./img/project-test-plan-executor.png)
    
   And we have then 1 test plan per a Matrix branch.
    
