@@ -6,8 +6,10 @@ other axes) to Allure TestOps so that:
 - a run started from GitHub or from Allure TestOps reports every matrix branch into **one launch**;
 - every matrix branch is reported as a **job run of its own** inside that launch;
 - rerunning failed tests of one branch from Allure TestOps starts **only that branch** in GitHub;
-- starting a job from Allure TestOps with one axis fixed (for example "only Windows") runs only that
-  slice of the matrix (both browsers on Windows).
+- a part of the matrix (for example "only Windows") can be run by hand from GitHub with one axis
+  blank, or from Allure TestOps by adding one environment set per branch in the Run dialog.
+
+A run started from Allure TestOps must have **every axis set** (see section 1.1).
 
 The reference implementation is [`.github/workflows/matrix.yml`](../.github/workflows/matrix.yml)
 in this repository. It uses pytest with `allure-pytest`, but nothing in the scheme depends on the
@@ -30,6 +32,32 @@ parameters of the branch that finished last. A rerun of *any* branch then starts
 
 The fix: every matrix branch reports into a job run of its own, with its own parameters, while all
 of them share one launch. Then a rerun of a branch's job run carries exactly that branch's parameters.
+
+### 1.1 Why a run from Allure TestOps must fix every axis
+
+When Allure TestOps starts a job run with a test selection, it creates an **expected** test result for
+every selected test, with the environment of that job run. The expected result is resolved only by a
+reported result with the **same** environment.
+
+If the job run is started with `OS=linux` and no browser, its expected results have the environment
+`OS=linux`. The workflow then runs two branches, which report `OS=linux, Browser=firefox` and
+`OS=linux, Browser=chrome`. Neither matches, so the launch ends with three results per test: the two
+real ones and an expected one that never resolves.
+
+So, from Allure TestOps:
+
+- a rerun always works: it copies the full parameter set of a branch's job run;
+- to run several branches, add one environment set per branch in the Run dialog (for example
+  `OS=linux, Browser=firefox` and `OS=linux, Browser=chrome`). Every environment set becomes a job
+  run of its own, and each one starts the workflow for exactly one branch;
+- the easiest way is a test plan per branch with the branch values in its executor settings
+  (section 5, item 5): running the test plan starts that branch with nothing to type;
+- do not start the job with an axis left blank while tests are selected.
+
+Running a slice with a blank axis is for the manual "Run workflow" button in GitHub, where no
+Allure TestOps job run and no expected results exist. The workflow still handles a blank axis coming
+from Allure TestOps (path B in section 4.6) so that such a run does not break, but it leaves the
+unresolved expected results described above.
 
 ## 2. Vocabulary
 
@@ -141,8 +169,9 @@ otherwise it is the full list. The axes are filtered independently, so:
 | blank | `chrome` | 2 (`linux` × `chrome`, `windows` × `chrome`) |
 | `windows` | `chrome` | 1 |
 
-One value per axis input is supported. Keep `fail-fast: false`, otherwise one failing branch cancels
-the others and their job runs stay open.
+One value per axis input is supported. Rows with a blank axis are meant for the manual "Run
+workflow" button in GitHub; a run from Allure TestOps sets every axis (section 1.1). Keep
+`fail-fast: false`, otherwise one failing branch cancels the others and their job runs stay open.
 
 Pick the runner from the axis value when the axis is the OS:
 
@@ -206,8 +235,9 @@ if [ -n "$ALLURE_JOB_RUN_ID" ] && [ "$SINGLE_BRANCH" = "true" ]; then
 fi
 
 if [ -n "$ALLURE_JOB_RUN_ID" ]; then
-  # (B) Several branches, started from Allure TestOps.
-  # Take the selected tests from the original job run, but report into a job run of this branch.
+  # (B) Several branches, started from Allure TestOps with an axis left blank (not recommended,
+  # see section 1.1). Take the selected tests from the original job run, but report into
+  # a job run of this branch.
   allurectl job-run plan --job-run-id "$ALLURE_JOB_RUN_ID" --output-file testplan.json
   if [ -s testplan.json ] && grep -q '"id"' testplan.json; then
     export ALLURE_TESTPLAN_PATH="$PWD/testplan.json"
@@ -253,7 +283,9 @@ What each piece does:
   selected, just an environment set) is not exported, so every test runs.
 
 Path (A) is a plain `allurectl watch`: Allure TestOps created exactly one job run for exactly one
-branch, so reporting into it is correct and the test plan is picked up automatically.
+branch, so reporting into it is correct and the test plan is picked up automatically. This is the
+only path a run from Allure TestOps should take; path (B) is a safety net for a run with a blank
+axis, which leaves unresolved expected results (section 1.1).
 
 ### 4.7 Job `finish`: close the job run Allure TestOps created
 
@@ -297,18 +329,25 @@ def _branch_labels():
 
 > Screenshots to be added. Each item below lists what the screenshot should show.
 
-1. **Job**: the GitHub Actions integration is set up for the project and the workflow is added as a
-   job.
-   <!-- screenshot: Project → Jobs → the "matrix" job, with the GitHub integration selected -->
+1. **Job**: the GitHub Actions integration is set up for the project and the workflow is added as a job by Allure TestOps automatically on 1st workflow execution.
+   ![](./img/project-jobs-created-job.png)
 2. **Job parameters**: one parameter per axis. Name is the axis name (`TESTS_OS`, `TESTS_BROWSER`),
    mapped to the environment variable shown in the UI (`OS`, `Browser`). Default values blank.
-   <!-- screenshot: Job → Edit → Parameters tab: TESTS_OS → OS, TESTS_BROWSER → Browser -->
+   ![](./img/project-jobs-job-with-matrix.png)
 3. **Project environment variables**: the same axis names, mapped to the same display names.
-   <!-- screenshot: Project → Settings → Environment: TESTS_OS → OS, TESTS_BROWSER → Browser -->
-4. **Run dialog**: how to start the job for one branch, for one axis value, or for the whole
-   matrix. Every environment set added in the dialog produces a job run of its own.
-   <!-- screenshot: Job → Run: environment set with OS=windows and Browser blank -->
-5. **Launch view**: the launch contains one job run per branch, each with its own parameters, and
+   ![](./img/project-environment-schema.png)
+4. **Run dialog**: how to start the job for one or several branches. Every environment set added in
+   the dialog produces a job run of its own, and every set must fill in **both** `OS` and `Browser`
+   (section 1.1).
+   ![](./img/project-jobs-job_runs-one-matrix-vector.png)
+5. **Test plans, one per branch**: the convenient way to start a branch. A test plan stores its
+   executor settings (the job and the values of its parameters), so create one test plan per
+   branch: `linux` + `chrome`, `linux` + `firefox`, `windows` + `chrome`, `windows` + `firefox`,
+   each with the job `matrix` and both parameters filled in. Running the test plan then starts
+   exactly that branch; no values to type in the Run dialog, and no risk of leaving an axis blank.
+   <!-- screenshot: Test plans → "linux + chrome" → Executor settings: job matrix, OS=linux, Browser=chrome -->
+   <!-- screenshot: Test plans list with the four per-branch plans -->
+6. **Launch view**: the launch contains one job run per branch, each with its own parameters, and
    the rerun of a branch starts only that branch.
    <!-- screenshot: Launch → Job runs tab: four job runs named "matrix #N (linux, firefox)" etc. -->
    <!-- screenshot: Launch → failed test of one branch → Rerun → resulting GitHub run with one job -->
@@ -318,11 +357,13 @@ def _branch_labels():
 | Started from | Inputs | Path | Job runs in the launch |
 |--------------|--------|------|------------------------|
 | GitHub, "Run workflow" | axes blank | C | 4, one per branch, in a new launch |
-| Allure TestOps, Run, no environment | axes blank | B + finish | 4 per branch, plus the closed one Allure TestOps created |
-| Allure TestOps, Run, `OS=windows` | `TESTS_OS=windows` | B + finish | 2 (`windows` × both browsers) |
+| GitHub, "Run workflow" | `TESTS_OS=windows` | C | 2 (`windows` × both browsers), in a new launch |
 | Allure TestOps, Run, `OS=linux`, `Browser=chrome` | both set | A | 1, the job run Allure TestOps created |
+| Allure TestOps, Run, two environment sets `linux`/`firefox` and `linux`/`chrome` | both set, per set | A, twice | 2, one workflow run per environment set |
+| Allure TestOps, run the test plan `linux + chrome` | both set (from the test plan's executor settings) | A | 1, only the tests of the plan, only that branch |
 | Allure TestOps, rerun failed tests of the `linux`/`chrome` job run | both set (copied) | A | 1, only the selected tests, only that branch |
 | Allure TestOps, rerun failed tests of two branches | one rerun per branch | A, twice | one workflow run and one job run per branch |
+| Allure TestOps, Run, `OS=linux` only (not recommended) | `TESTS_OS=linux` | B + finish | 2 per branch, plus the closed one Allure TestOps created; its expected results stay unresolved |
 
 ## 7. Adapting to your own matrix
 
@@ -359,9 +400,11 @@ Invariants to check after any edit:
 2. Open a failed (or any) test result of one branch that did **not** finish last, and rerun it.
    GitHub must start a workflow run with exactly one matrix job, for that branch. The GitHub run log
    prints `Job Run params [...]` with the inputs it received.
-3. Start the job from Allure TestOps with one axis fixed. GitHub must run only that slice; the launch
-   gets one job run per branch of the slice, and the job run Allure TestOps created is closed by
-   `finish`.
+3. Start the job from Allure TestOps with two environment sets, both axes filled in each. GitHub
+   must start two workflow runs with one matrix job each; the launch gets one job run per set, and
+   no expected results stay unresolved.
+4. Start the workflow from GitHub with one axis set. GitHub must run only that slice, in a new
+   launch with one job run per branch.
 
 Symptoms and causes:
 
@@ -370,6 +413,7 @@ Symptoms and causes:
 | Rerun of one branch starts the whole matrix | Allure TestOps sent blank axis inputs: job parameter names differ from the input names, or the branches reported with different variable names. |
 | Rerun of one branch starts another branch | Several branches reported into one job run (missing `--job-run-uid`, or `ALLURE_JOB_RUN_ID` not unset in path B). |
 | Results have no environment | Project environment variable names differ from the variables exported in the test step. |
+| A test shows an extra expected result that never resolves | The job was started from Allure TestOps with an axis left blank; the expected result has a partial environment no branch reports. Start with every axis set, one environment set per branch (section 1.1). |
 | `allurectl job-run env` fails with "project with id 0 not found" | `ALLURE_PROJECT_ID` is not set in the `prepare` job. |
 | All job runs land in separate launches | `prepare` output not passed, or `--launch-id` missing. |
 

@@ -19,8 +19,10 @@ keeps only that one:
 | `windows`  | blank           | 2 (`windows` × both browsers) |
 | `windows`  | `chrome`        | 1 |
 
-One value per axis is supported. The axes are not called `OS` because Windows runners already
-define an `OS` environment variable.
+One value per axis is supported. A blank axis is for runs started by hand from GitHub: a run started
+from Allure TestOps must set both axes, otherwise its expected results get an environment no branch
+reports and stay unresolved (see the guide, section 1.1). The axes are not called `OS` because
+Windows runners already define an `OS` environment variable.
 
 The test step exports the branch it runs in as `TESTS_OS` and `TESTS_BROWSER`, and the tests
 report them as the `os` and `browser` labels.
