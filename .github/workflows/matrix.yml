@@ -27,12 +27,46 @@ on:
       ALLURE_USERNAME:
         description: "ALLURE_USERNAME service parameter. Leave blank"
         required: false
+
 env:
   ALLURE_RESULTS: "allure-results"
-  ALLURE_JOB_RUN_ID: ${{ github.event.inputs.ALLURE_JOB_RUN_ID }}
+  ALLURE_JOB_RUN_ID: ${{ inputs.ALLURE_JOB_RUN_ID }}
+  # Both axes fixed -> one branch -> it reports straight into the job run Allure TestOps created.
+  # Otherwise every branch gets a job run of its own, so that a rerun maps to one branch.
+  SINGLE_BRANCH: ${{ inputs.TESTS_OS != '' && inputs.TESTS_BROWSER != '' }}
 
 jobs:
+  prepare:
+    # Finds (run from Allure TestOps) or creates (run from GitHub) the launch shared by all branches.
+    runs-on: ubuntu-latest
+    outputs:
+      launch_id: ${{ steps.launch.outputs.launch_id }}
+    steps:
+      - name: install and configure allurectl
+        uses: allure-framework/setup-allurectl@v1.0.3
+        with:
+          allure-endpoint: ${{ secrets.ALLURE_ENDPOINT_TESTING }}
+          allure-token: ${{ secrets.ALLURE_TOKEN_TESTING }}
+          allure-project-id: 16581
+      - name: Resolve launch
+        id: launch
+        run: |
+          if [ -n "$ALLURE_JOB_RUN_ID" ]; then
+            launch_id=$(allurectl job-run env --job-run-id "$ALLURE_JOB_RUN_ID" | sed -n 's/^ALLURE_LAUNCH_ID=//p')
+          else
+            launch_id=$(allurectl launch create \
+              --launch-name "${GITHUB_REPOSITORY} - ${GITHUB_WORKFLOW} #${GITHUB_RUN_NUMBER}" \
+              --launch-tags "matrix,${TESTS_SUCCESS}" \
+              --format ID --no-header)
+          fi
+          echo "launch_id=${launch_id}"
+          test -n "$launch_id"
+          echo "launch_id=${launch_id}" >> "$GITHUB_OUTPUT"
+        env:
+          TESTS_SUCCESS: ${{ inputs.TESTS_SUCCESS }}
+
   matrix-tests:
+    needs: prepare
     runs-on: ${{ matrix.TESTS_OS == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     defaults:
       run:
@@ -60,17 +94,49 @@ jobs:
           allure-project-id: 16581
       - name: Run pytest tests
         run: |
-          if [ "${{ matrix.TESTS_OS }}" != "linux" ] || [ "${{ matrix.TESTS_BROWSER }}" != "firefox" ]; then
-            sleep 2
+          if [ -n "$ALLURE_JOB_RUN_ID" ] && [ "$SINGLE_BRANCH" = "true" ]; then
+            # Rerun or run of one branch from Allure TestOps: report into its job run,
+            # allurectl takes the test plan from it.
+            allurectl watch -- pytest
+            exit 0
           fi
-          allurectl watch -- pytest
+
+          if [ -n "$ALLURE_JOB_RUN_ID" ]; then
+            # Started from Allure TestOps for several branches: take the selected tests
+            # from its job run, but report into a job run of this branch.
+            allurectl job-run plan --job-run-id "$ALLURE_JOB_RUN_ID" --output-file testplan.json
+            if [ -s testplan.json ] && grep -q '"id"' testplan.json; then
+              export ALLURE_TESTPLAN_PATH="$PWD/testplan.json"
+            fi
+            unset ALLURE_JOB_RUN_ID
+          fi
+
+          allurectl watch \
+            --launch-id "$LAUNCH_ID" \
+            --job-run-uid "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${TESTS_OS}-${TESTS_BROWSER}" \
+            --job-run-name "${GITHUB_WORKFLOW} #${GITHUB_RUN_NUMBER} (${TESTS_OS}, ${TESTS_BROWSER})" \
+            --job-run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            -- pytest
         env:
-          ALLURE_RESULTS: "allure-results"
-          ALLURE_JOB_RUN_ID: ${{ github.event.inputs.ALLURE_JOB_RUN_ID }}
+          LAUNCH_ID: ${{ needs.prepare.outputs.launch_id }}
           # The branch this job runs in. The same names are the workflow inputs, the job parameters
-          # and the environment keys in Allure TestOps, so a rerun maps the results' environment
-          # back to these inputs.
+          # and the environment keys in Allure TestOps, so a rerun of this branch's job run
+          # starts exactly this branch.
           TESTS_OS: ${{ matrix.TESTS_OS }}
           TESTS_BROWSER: ${{ matrix.TESTS_BROWSER }}
           TESTS_SUCCESS: ${{ inputs.TESTS_SUCCESS }}
-          ALLURE_LAUNCH_TAGS: "matrix, ${{ inputs.TESTS_SUCCESS }}"
+
+  finish:
+    # The job run Allure TestOps created for a multi-branch run got no results: close it.
+    if: always() && inputs.ALLURE_JOB_RUN_ID != '' && (inputs.TESTS_OS == '' || inputs.TESTS_BROWSER == '')
+    needs: matrix-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: install and configure allurectl
+        uses: allure-framework/setup-allurectl@v1.0.3
+        with:
+          allure-endpoint: ${{ secrets.ALLURE_ENDPOINT_TESTING }}
+          allure-token: ${{ secrets.ALLURE_TOKEN_TESTING }}
+          allure-project-id: 16581
+      - name: Stop the job run created by Allure TestOps
+        run: allurectl job-run stop --job-run-id "$ALLURE_JOB_RUN_ID"
