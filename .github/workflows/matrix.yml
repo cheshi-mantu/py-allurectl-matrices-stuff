@@ -13,6 +13,14 @@ on:
           - never
           - broken
         default: always
+      TESTS_OS:
+        description: "TESTS_OS axis value (linux, windows). Leave blank to run every value."
+        required: false
+        default: ""
+      TESTS_BROWSER:
+        description: "TESTS_BROWSER axis value (firefox, chrome). Leave blank to run every value."
+        required: false
+        default: ""
       ALLURE_JOB_RUN_ID:
         description: "ALLURE_JOB_RUN_ID service parameter. Leave blank."
         required: false
@@ -25,11 +33,16 @@ env:
 
 jobs:
   matrix-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.TESTS_OS == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
-        THREADS: [ONE, TWO, THREE, FOUR]
+        # Each axis is filtered on its own: blank input -> every value of that axis.
+        TESTS_OS: ${{ fromJSON(inputs.TESTS_OS && format('["{0}"]', inputs.TESTS_OS) || '["linux","windows"]') }}
+        TESTS_BROWSER: ${{ fromJSON(inputs.TESTS_BROWSER && format('["{0}"]', inputs.TESTS_BROWSER) || '["firefox","chrome"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v4
@@ -38,22 +51,24 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pytest-xdist allure-pytest 
+          pip install pytest allure-pytest
       - name: install and configure allurectl
         uses: allure-framework/setup-allurectl@v1.0.3
         with:
           allure-endpoint: ${{ secrets.ALLURE_ENDPOINT_TESTING }}
           allure-token: ${{ secrets.ALLURE_TOKEN_TESTING }}
-          allure-project-id: 276
+          allure-project-id: 16581
       - name: Run pytest tests
         run: |
-          if [ "${{ matrix.THREADS }}" != "ONE" ]; then
+          if [ "${{ matrix.TESTS_OS }}" != "linux" ] || [ "${{ matrix.TESTS_BROWSER }}" != "firefox" ]; then
             sleep 2
           fi
-          allurectl watch -- pytest ${{ inputs.TESTS_TYPE }} -n ${{ inputs.PYTEST_THREADS }}
+          allurectl watch -- pytest
         env:
           ALLURE_RESULTS: "allure-results"
           ALLURE_JOB_RUN_ID: ${{ github.event.inputs.ALLURE_JOB_RUN_ID }}
-          THREADS: ${{ matrix.THREADS }}
-          ALLURE_LAUNCH_TAGS: "${{ inputs.TESTS_TYPE }}"
-  
+          # Come from the matrix, not from the inputs, so every result carries its own combination.
+          TESTS_OS: ${{ matrix.TESTS_OS }}
+          TESTS_BROWSER: ${{ matrix.TESTS_BROWSER }}
+          TESTS_SUCCESS: ${{ inputs.TESTS_SUCCESS }}
+          ALLURE_LAUNCH_TAGS: "matrix, ${{ inputs.TESTS_SUCCESS }}"

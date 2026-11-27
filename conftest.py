@@ -21,4 +21,7 @@ def _tests_success_gate():
         raise RuntimeError("Broken by TESTS_SUCCESS=broken")
     os_label = os.environ.get("TESTS_OS", platform.system().lower())
     allure.dynamic.label("os", os_label)
+    browser_label = os.environ.get("TESTS_BROWSER")
+    if browser_label:
+        allure.dynamic.label("browser", browser_label)
     yield
