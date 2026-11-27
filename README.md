@@ -19,27 +19,24 @@ keeps only that one:
 One value per axis is supported. The axes are not called `OS` because Windows runners already
 define an `OS` environment variable.
 
-All matrix jobs of one workflow run report to the same Allure TestOps job run, and `allurectl`
-reports the job parameters it finds in the environment. So the test step exports `TESTS_OS` and
-`TESTS_BROWSER` from the inputs only: if it exported the matrix values, every branch would overwrite
-the job run parameters, the last one to report would win, and a rerun would start that branch.
-The branch a job runs in is exported as `MATRIX_OS` and `MATRIX_BROWSER` and reported as the `os`
-and `browser` labels of the results.
+The test step exports the branch it runs in as `TESTS_OS` and `TESTS_BROWSER`, and the tests
+report them as the `os` and `browser` labels.
+
+### Allure TestOps setup
+
+The same two names must be used everywhere, otherwise a rerun cannot map the environment of the
+results back to the workflow inputs:
+
+| Where | `TESTS_OS` | `TESTS_BROWSER` |
+|-------|------------|-----------------|
+| Workflow input | `TESTS_OS` | `TESTS_BROWSER` |
+| Variable exported in the test step (branch value) | `TESTS_OS` | `TESTS_BROWSER` |
+| Job parameter in Allure TestOps, mapped to | `OS` | `Browser` |
+| Project settings → Environment, key mapped to | `OS` | `Browser` |
 
 ### Rerunning one branch from Allure TestOps
 
-A rerun in Allure TestOps does not ask for parameters and does not take them from the results'
-environment: the new job run gets the same parameters as the job run it reruns. So the branch must
-already be fixed in the parameters of the original job run.
-
-1. In the Allure TestOps job settings, map the job parameters `TESTS_OS` and `TESTS_BROWSER`
-   to environment variables.
-2. Start the full run from Allure TestOps with four environment sets
-   (`linux`/`firefox`, `linux`/`chrome`, `windows`/`firefox`, `windows`/`chrome`) instead of blank
-   values. Each set becomes its own job run, and each job run starts this workflow with one branch.
-3. Rerun failed tests in the launch. Only the job runs that had failures are rerun, each with its own
-   `TESTS_OS` and `TESTS_BROWSER`, and `allurectl watch` uses `ALLURE_JOB_RUN_ID` to run only the
-   selected tests.
-
-A launch started with blank inputs (from GitHub, or from Allure TestOps without environment sets) is
-one job run for the whole matrix, and its rerun starts all four branches again.
+Every result of a full run carries the environment of its branch (`OS`, `Browser`). When failed
+tests are rerun, Allure TestOps passes that environment back as `TESTS_OS` and `TESTS_BROWSER`,
+the matrix shrinks to the matching branch, and `allurectl watch` uses `ALLURE_JOB_RUN_ID` to run
+only the selected tests.
