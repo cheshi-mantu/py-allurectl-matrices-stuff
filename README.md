@@ -1,5 +1,8 @@
 # py-allurectl-matrices-stuff
 
+A step-by-step guide to the whole setup (GitHub side, Allure TestOps side, adapting the matrix) is
+in [docs/testops-matrix-reruns.md](docs/testops-matrix-reruns.md).
+
 ## Running a part of the matrix
 
 `matrix.yml` builds a 2×2 matrix from `workflow_dispatch` inputs:
