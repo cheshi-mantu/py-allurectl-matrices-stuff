@@ -19,9 +19,11 @@ def _tests_success_gate():
     mode = os.environ.get("TESTS_SUCCESS", "random")
     if mode == "broken":
         raise RuntimeError("Broken by TESTS_SUCCESS=broken")
-    os_label = os.environ.get("TESTS_OS", platform.system().lower())
+    os_label = (os.environ.get("MATRIX_OS")
+                or os.environ.get("TESTS_OS")
+                or platform.system().lower())
     allure.dynamic.label("os", os_label)
-    browser_label = os.environ.get("TESTS_BROWSER")
+    browser_label = os.environ.get("MATRIX_BROWSER") or os.environ.get("TESTS_BROWSER")
     if browser_label:
         allure.dynamic.label("browser", browser_label)
     yield

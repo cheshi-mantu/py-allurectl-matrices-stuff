@@ -67,8 +67,13 @@ jobs:
         env:
           ALLURE_RESULTS: "allure-results"
           ALLURE_JOB_RUN_ID: ${{ github.event.inputs.ALLURE_JOB_RUN_ID }}
-          # Come from the matrix, not from the inputs, so every result carries its own combination.
-          TESTS_OS: ${{ matrix.TESTS_OS }}
-          TESTS_BROWSER: ${{ matrix.TESTS_BROWSER }}
+          # Job parameters come from the inputs only. All matrix jobs report to the same job run,
+          # so per-branch values here would overwrite its parameters with the last reporting branch,
+          # and a rerun from Allure TestOps would start that branch instead of the original selection.
+          TESTS_OS: ${{ inputs.TESTS_OS }}
+          TESTS_BROWSER: ${{ inputs.TESTS_BROWSER }}
+          # The branch this job runs in, used for the os/browser labels of the results.
+          MATRIX_OS: ${{ matrix.TESTS_OS }}
+          MATRIX_BROWSER: ${{ matrix.TESTS_BROWSER }}
           TESTS_SUCCESS: ${{ inputs.TESTS_SUCCESS }}
           ALLURE_LAUNCH_TAGS: "matrix, ${{ inputs.TESTS_SUCCESS }}"
